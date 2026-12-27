@@ -1,0 +1,6 @@
+scenario,lu_newly_covered,people_newly_covered,pct_lu_within_15km,pct_pop_within_15km,sites_shared_with_main
+"Livestock, hotspot candidates (main)",363208,58291,19.6,53.8,5
+"People, hotspot candidates",85769,302887,11.7,59.1,0
+"Livestock, any hexagon",363208,58291,19.6,53.8,5
+"People, any hexagon",87275,319425,11.7,59.5,0
+"Livestock, hotspots, one per sub-county",226386,82028,15.7,54.3,1

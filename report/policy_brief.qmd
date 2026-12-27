@@ -1,0 +1,101 @@
+---
+title: "Most herds are far from veterinary headquarters towns"
+subtitle: "VetMaps policy brief for county veterinary and One Health planners, northern Kenya"
+format:
+  html:
+    embed-resources: true
+    theme: cosmo
+    fontsize: 0.92em
+    title-block-banner: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+suppressPackageStartupMessages({ library(sf); library(dplyr); library(leaflet); library(htmltools) })
+root <- normalizePath("..", winslash = "/")  # quarto runs this file from report/
+proc <- function(f) file.path(root, "data", "processed", f)
+tabs <- function(f) read.csv(file.path(root, "outputs", "tables", f))
+
+access <- filter(tabs("02_accessibility_summary.csv"), level == "asal_total")
+top5   <- tabs("04_optimization_summary.csv")
+sens   <- tabs("04_sensitivity.csv")
+spread <- sens[grepl("one per", sens$scenario), ]
+people <- sens[sens$scenario == "People, hotspot candidates", ]
+fmt <- function(x) format(round(x), big.mark = ",", trim = TRUE)
+before_lu  <- 100 - access$pct_lu_gt15km_vet
+before_pop <- 100 - access$pct_pop_gt15km_vet
+after <- tail(top5, 1)
+```
+
+## Executive summary
+
+Across Turkana, Marsabit, Wajir, Garissa, Samburu and Isiolo, **`r access$pct_pop_gt15km_vet`% of people but `r access$pct_lu_gt15km_vet`% of Livestock Units are more than 15 km from a sub-county headquarters town**, our stand-in for the veterinary office. Headquarters towns are where people are, not where most herds are. Five new outreach posts, placed to reach the most livestock, would raise the share of Livestock Units within 15 km from **`r round(before_lu, 1)`% to `r after$cum_pct_lu_within_15km`%**. This helps, but leaves most herds beyond reach, so fixed posts need to be paired with mobile services.
+
+## Priority sites
+
+```{r}
+top5 |>
+  transmute(Rank = rank, Location = paste0(subcounty, ", ", county),
+            `Lat, Lon` = sprintf("%.3f, %.3f", lat, lon),
+            `From nearest HQ town` = paste0(round(km_to_nearest_hq), " km (", nearest_hq, ")"),
+            `Livestock Units added` = fmt(lu_newly_covered), `People added` = fmt(people_newly_covered),
+            `Livestock Units within 15 km` = paste0(cum_pct_lu_within_15km, "%")) |>
+  knitr::kable(align = "clllrrr")
+```
+
+**Before committing to these sites**
+
+- **All five fall in Ijara**, where the modelled livestock density is about seven times the six-county average. Confirm herd numbers, seasonal movement, water, road access and security on the ground first.
+- **A spread option** (at most one post per sub-county) reaches `r spread$pct_lu_within_15km`% of Livestock Units and `r spread$pct_pop_within_15km`% of people.
+- **If people come first**, different sites raise the share of people within 15 km from `r round(before_pop, 1)`% to `r people$pct_pop_within_15km`%, but livestock only to `r people$pct_lu_within_15km`%.
+
+## Interactive map
+
+```{r}
+#| fig-height: 5.2
+ll <- function(x) st_transform(x, 4326)
+counties <- st_read(proc("asal_counties.gpkg"), quiet = TRUE) |> st_simplify(dTolerance = 500) |> ll()
+hex   <- st_read(proc("asal_lisa_hotspots.gpkg"), quiet = TRUE)
+hot   <- ll(st_union(hex[hex$gap_class == "High-High", ]))  # dissolved to keep the file small
+hq    <- ll(st_read(proc("asal_vet_proxy_hq.gpkg"), quiet = TRUE))
+sites <- ll(st_read(proc("asal_priority_sites.gpkg"), quiet = TRUE))
+box <- unname(st_bbox(counties))
+
+popup <- function(...) lapply(paste0(...), HTML)
+leaflet(width = "100%") |>
+  addProviderTiles("Esri.WorldTopoMap") |>
+  addPolygons(data = counties, fill = FALSE, color = "#333", weight = 1.5, label = ~county) |>
+  addPolygons(data = hot, color = "#c62f2f", weight = 0, fillOpacity = 0.35,
+              popup = "High-need, hard-to-reach cluster", group = "Hotspots") |>
+  addCircleMarkers(data = hq, radius = 4, color = "#000", weight = 1, fillOpacity = 1, group = "HQ towns",
+                   popup = popup("<b>", htmlEscape(hq$hq_town), "</b><br>", htmlEscape(hq$subcounty),
+                                 " sub-county HQ<br><i>Proxy for the vet office</i>")) |>
+  addCircleMarkers(data = sites, radius = 9, color = "#0b3d91", weight = 2, fillOpacity = 0.9, group = "Proposed posts",
+                   label = as.character(sites$rank),
+                   labelOptions = labelOptions(noHide = TRUE, direction = "center", textOnly = TRUE,
+                                               style = list(color = "white", "font-weight" = "bold")),
+                   popup = popup("<b>Proposed post ", sites$rank, "</b><br>", htmlEscape(sites$subcounty), ", ",
+                                 htmlEscape(sites$county), "<br>Livestock Units added: ", fmt(sites$lu_new),
+                                 "<br>People added: ", fmt(sites$people_new),
+                                 "<br>", round(sites$km_to_nearest_hq), " km from ", htmlEscape(sites$nearest_hq))) |>
+  addLayersControl(overlayGroups = c("Hotspots", "HQ towns", "Proposed posts"),
+                   options = layersControlOptions(collapsed = FALSE)) |>
+  fitBounds(box[1], box[2], box[3], box[4])
+```
+
+*Black: sub-county HQ towns. Red: clusters scoring high on need (people, livestock) and distance to services. Blue: proposed posts, numbered by priority.*
+
+![Static version of the map](../outputs/figures/04_priority_sites_map.png){width=75% fig-align="center"}
+
+::: {.callout-note appearance="simple"}
+## Data and method: read before use
+
+- **Vet data gap:** OpenStreetMap maps no veterinary facilities in these counties. The Veterinary Medicines Directorate retailer and wholesaler pages could not be read (security certificate error). The Kenya Master Health Facility List covers human health only.
+- **Vet offices are assumed** to be in the 27 sub-county headquarters towns; this has not been verified.
+- **Distances are straight lines.** Real journeys are longer. Facilities outside the six counties are not counted.
+- **Coverage:** the Ilemi Triangle is a separate unit in the boundary file and is excluded.
+- **Sources:** COD boundaries; WorldPop 2026; FAO GLW4 livestock (2020, about 10 km detail); OpenStreetMap (ODbL), including human health facilities used in the hotspot map; IEBC (headquarters towns).
+:::

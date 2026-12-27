@@ -1,0 +1,6 @@
+rank,site,county,subcounty,lat,lon,nearest_hq,km_to_nearest_hq,lu_newly_covered,people_newly_covered,cum_pct_lu_within_15km,cum_pct_pop_within_15km
+1,Post 1,Garissa,Ijara,-1.72225,40.471829,Masalani,33.2,95607,17734,11.9,52.9
+2,Post 2,Garissa,Ijara,-1.486867,40.786174,Masalani,71.7,84106,11022,14.4,53.2
+3,Post 3,Garissa,Ijara,-1.878406,40.292175,Masalani,24.4,64484,12874,16.2,53.4
+4,Post 4,Garissa,Ijara,-1.172442,41.055454,Masalani,113.6,64028,15221,18.1,53.8
+5,Post 5,Garissa,Ijara,-1.642934,40.696443,Masalani,58.3,54983,1440,19.6,53.8
